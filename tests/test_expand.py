@@ -15,7 +15,8 @@ class ExpandTests(unittest.TestCase):
         self.assertNotIn('TODO',text)
         self.assertIn('$expand',(p/'agents/openai.yaml').read_text(encoding="utf-8"))
         linked=set(re.findall(r'\]\((references/[^)]+\.md)\)',text))
-        self.assertEqual(linked,{f'references/{f.name}' for f in catalog.REF.glob('*.md')})
+        self.assertEqual(linked,{f'references/{f.name}' for f in (p/'references').glob('*.md')})
+        self.assertFalse((p/'references'/'index.md').exists())
         for file in p.rglob('*.md'):
             for href in re.findall(r'\]\(([^)]+\.md)\)',file.read_text(encoding='utf-8')):
                 self.assertTrue((file.parent/href).is_file(),href)
@@ -25,20 +26,27 @@ class ExpandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for target in ('codex','claude'):
                 dest=install.install(Path(d),target)
-                self.assertEqual(len(list(dest.rglob('*.md'))),11)
+                self.assertEqual(len(list(dest.rglob('*.md'))),2)
                 with self.assertRaises(FileExistsError): install.install(Path(d),target)
                 for f in install.SOURCE.rglob('*'):
                     if f.is_file():self.assertEqual(f.read_bytes(),(dest/f.relative_to(install.SOURCE)).read_bytes())
     def test_no_rubric_in_prompts(self):
-        jobs=evaluate.plan('all','ABCD',17,False)
+        jobs=evaluate.plan('all','ABCD',17,'regression')
         self.assertEqual(len(jobs),60)
-        self.assertEqual(len(evaluate.plan('all','AD',17,True)),8)
+        self.assertEqual(len(evaluate.plan('all','AD',17,'holdout')),8)
+        amb=evaluate.plan('all','VD',17,'ambition')
+        self.assertEqual(len(amb),16)
+        for n,v,t in amb:
+            self.assertNotIn('220자',t)
+            self.assertIn(evaluate.problems('ambition')[n],t)
+        rubric=[s for s in (ROOT/'evals/ambition-rubric.txt').read_text(encoding='utf-8').splitlines() if s.strip()]
+        self.assertEqual(len(rubric),len(evaluate.problems('ambition')))
         self.assertEqual(set(evaluate.CHECKS),set(evaluate.problems()))
         for n,v,t in jobs:
             self.assertNotIn('중복 입력을 줄이는 경로, 연동이',t)
             self.assertIn(evaluate.problems()[n],t)
             if v=='A': self.assertNotIn('아래 참고',t)
-        with self.assertRaises(ValueError):evaluate.plan('0','A',17,False)
+        with self.assertRaises(ValueError):evaluate.plan('0','A',17,'regression')
     def test_screen(self):
         self.assertTrue(evaluate.screen(1,'감사합니다. 주식회사 예시 드림'))
         self.assertFalse(evaluate.screen(1,'감사합니다. 주식회사 예시 드림.'))
@@ -54,7 +62,7 @@ class ExpandTests(unittest.TestCase):
         with self.assertRaises(ValueError):evaluate.response('codex','{"type":"turn.failed"}')
     def test_dry_run_and_grading(self):
         from argparse import Namespace
-        args=Namespace(cases='1',variants='AD',seed=1,holdout=False,execute=False,engine='codex',model=None,timeout=1)
+        args=Namespace(cases='1',variants='AD',seed=1,suite='regression',execute=False,engine='codex',model=None,timeout=1)
         with tempfile.TemporaryDirectory() as d,patch.object(evaluate,'ROOT',Path(d)),patch.object(evaluate,'run',return_value=None) as api:
             evaluate.launch(args)
             api.assert_not_called()
@@ -78,3 +86,7 @@ class ExpandTests(unittest.TestCase):
             self.assertEqual(feedback.stats(log)['M7']['adopt'],1)
             with self.assertRaises(ValueError):feedback.append(log,'demo','M72','adopt','time saved','again')
             self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()),1)
+            imp=Path(d)/'impossible.jsonl'
+            feedback.impossible(imp,'novel-edit','criteria','기준 없이 200쪽 통째로 맡김','model-x')
+            self.assertEqual(json.loads(imp.read_text(encoding='utf-8'))['cause'],'criteria')
+            with self.assertRaises(ValueError):feedback.impossible(imp,'novel-edit','hard','x','m')

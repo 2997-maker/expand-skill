@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REF = ROOT / "skills/expand/references"
+REF = ROOT / "questions"
 NAMES = dict(zip("ABCDEFGH", ["capability", "assumptions", "ambition", "delegation", "opportunity", "critique", "quality", "future"]))
 TITLES = ["역량과 위임 범위", "전제와 문제 정의", "목표와 시간", "자율성과 의사결정", "숨겨진 기회", "반론과 증거", "품질과 종료", "미래 시나리오"]
 def catalog():
@@ -37,7 +37,7 @@ def pages():
     for (c,name), title in zip(NAMES.items(),TITLES):
         refs = [k for k,(_,p,_) in variants.items() if p.startswith(c)]
         index.append(f'| [{title}]({name}.md) | {c}1~{c}7 | {", ".join(refs) or "—"} |')
-        lines=[f'# {c} · {title}', '', '지금 결정에 맞는 한 항목을 선택한다. 연결 질문이 더 정확하면 그 행동을 우선한다.','']
+        lines=[f'# {c} · {title}', '', '지금 상황에 맞는 질문 하나를 골라 AI에게 그대로 묻는다. 질문 아래 문장은 좋은 답이 해야 할 행동이다. 답이 그 행동을 하지 않으면 다시 요청한다.','']
         for k,(signal,q,action,_) in base.items():
             if not k.startswith(c): continue
             lines.extend([f'## {k} · {signal}', '', q,'',action,''])
@@ -54,7 +54,7 @@ def check(write=False):
             (REF/name).write_text(text,encoding="utf-8",newline="\n")
         if (REF/name).read_text(encoding="utf-8") != text:
             raise ValueError(f"stale page {name}")
-    print("OK 120 IDs, 118 distinct questions, 64 links and 10 reference pages")
+    print("OK 120 IDs, 118 distinct questions, 64 links and 10 question pages")
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser()

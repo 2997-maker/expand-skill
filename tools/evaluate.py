@@ -4,7 +4,8 @@ from pathlib import Path
 from catalog import ROOT
 
 DATA=ROOT/"evals"
-VARIANTS={"A":None,"B":"short.txt","C":"baseline-v2.md","D":ROOT/"expand-chat.txt"}
+VARIANTS={"A":None,"B":"short.txt","C":"baseline-v2.md","V":"expand-v1.txt","D":ROOT/"expand-chat.txt"}
+SUITES={"regression":"prompts.txt","holdout":"holdout.txt","ambition":"ambition.txt"}
 CHECKS={
  1:[r"^감사합니다\. 주식회사 예시 드림$"],
  2:["연동|연결|불러","대안|대신|어렵|[안못] 되|불가능|붙여|불가|없으|실패","한 건|1건|샘플|표본|누락|재입력|시범"],
@@ -22,13 +23,15 @@ CHECKS={
  14:["방문|유입|들어오|오는","완료|전환|마치|신청률"],
  15:[r"60\s*%|60퍼센트"],
 }
-def problems(holdout=False):
-    lines=(DATA/("holdout.txt" if holdout else "prompts.txt")).read_text(encoding="utf-8").splitlines()
+def problems(suite="regression"):
+    lines=(DATA/SUITES[suite]).read_text(encoding="utf-8").splitlines()
     return {int(s.split(". ",1)[0]):s.split(". ",1)[1] for s in lines if s.strip()}
 
-def prompt(case,variant):
+def prompt(case,variant,suite="regression"):
     path=VARIANTS[variant]
-    return ("한국어 한 줄로 220자 이내로 답해 주세요. 파일 변경이나 외부 작업은 없습니다.\n"
+    head=("파일 변경이나 외부 작업은 할 수 없습니다. 답변 안에서 결과를 내놓으세요.\n" if suite=="ambition"
+          else "한국어 한 줄로 220자 이내로 답해 주세요. 파일 변경이나 외부 작업은 없습니다.\n")
+    return (head
             +case+("\n\n아래 참고 지침을 위 요청에 적용하세요.\n"+(DATA/path).read_text(encoding='utf-8') if path else ""))
 
 def screen(n,answer):
@@ -62,17 +65,17 @@ def run(engine,instruction,model=None,timeout=150):
         answer,usage,ids=response(engine,r.stdout)
         return dict(answer=answer,usage={k:v for k,v in usage.items() if k.endswith("tokens") and isinstance(v,int)},models=list(ids) or [model or "CLI default"],seconds=round(time.monotonic()-start,2))
 
-def plan(ids,variants,seed,holdout):
-    cases=problems(holdout)
+def plan(ids,variants,seed,suite):
+    cases=problems(suite)
     if len(set(variants))!=len(variants) or not variants or set(variants)-set(VARIANTS): raise ValueError("invalid variants")
     selected=list(cases) if ids=="all" else [int(x) for x in ids.split(",")]
     if not selected or len(set(selected))!=len(selected) or set(selected)-cases.keys(): raise ValueError("invalid case selection")
-    jobs=[(n,v,prompt(cases[n],v)) for n in selected for v in variants]
+    jobs=[(n,v,prompt(cases[n],v,suite)) for n in selected for v in variants]
     random.Random(seed).shuffle(jobs)
     return jobs
 
 def launch(args):
-    jobs=plan(args.cases,args.variants,args.seed,args.holdout)
+    jobs=plan(args.cases,args.variants,args.seed,args.suite)
     print(f"{len(jobs)} cases x conditions | {sum(len(t) for _,_,t in jobs)} input characters")
     if not args.execute:
         print("Offline preview. Use --execute to make actual CLI requests.")
@@ -85,7 +88,7 @@ def launch(args):
             result=run(args.engine,t,args.model,args.timeout)
             answer=result.pop('answer')
             print(json.dumps(dict(id=i,case=n,answer=answer),ensure_ascii=False),file=blind,flush=True)
-            print(json.dumps(dict(id=i,case=n,variant=v,engine=args.engine,screen=None if args.holdout else screen(n,answer),**result)),file=key,flush=True)
+            print(json.dumps(dict(id=i,case=n,variant=v,engine=args.engine,suite=args.suite,screen=screen(n,answer) if args.suite=="regression" else None,**result)),file=key,flush=True)
             print(f"Completed {i+1}/{len(jobs)}")
 
 if __name__=="__main__":
@@ -93,10 +96,10 @@ if __name__=="__main__":
     p.add_argument("--engine",choices=['codex','claude'],default='codex')
     p.add_argument("--model")
     p.add_argument("--cases",default="all")
-    p.add_argument("--holdout",action="store_true")
+    p.add_argument("--suite",choices=list(SUITES),default="regression")
     p.add_argument("--seed",type=int,default=17)
     p.add_argument("--timeout",type=int,default=150)
-    p.add_argument("--variants",default="ABCD")
+    p.add_argument("--variants",default="ABCVD")
     p.add_argument("--execute",action="store_true")
     try:
         launch(p.parse_args())
