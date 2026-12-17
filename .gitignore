@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+.venv/
+runs/
+feedback/
+.agents/
+.claude/
+.DS_Store
