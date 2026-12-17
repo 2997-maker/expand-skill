@@ -1,0 +1,46 @@
+# 설치와 반복 검증
+
+## 프로젝트에서 사용하기
+
+배포본을 풀고 최상위 폴더에서 아래 명령을 실행한다. Python 3.10 이상과 표준 라이브러리만 사용한다. 경로는 실제로 작업하는 기존 프로젝트로 지정한다.
+
+```sh
+python install.py codex "PATH_TO_PROJECT"
+python install.py claude "PATH_TO_PROJECT"
+```
+
+Codex용은 프로젝트의 `.agents/skills/expand`, Claude Code용은 `.claude/skills/expand`에 복사한다. 사용할 도구 한 줄만 실행해도 된다. 기존 폴더는 덮어쓰지 않는다. 수동으로는 [expand 폴더](../skills/expand/)를 통째로 각 경로에 둔다. 새 대화에서 `$expand` 또는 `/expand`를 명시한다. 개인 계정 전체에 공유되거나 설치되지는 않는다.
+
+첫 확인에는 “실험 모드로 M7을 적용해줘. 두 번이나 가격표 이미지를 바꿨는데 문의가 없어”를 쓴다. 문구나 이미지만 다시 고치는 대신 유입과 문의 경로 등 다른 원인 후보를 확인하는 행동이 나오는지 본다. 단순한 교정에서는 형식을 유지해야 한다.
+
+## 데이터 구조
+
+- [원래 질문](../evals/baseline-v2.md)을 동결한 뒤 주제별 파일과 번호 색인을 생성했다. A~H는 기본 56개, I~Q는 O를 제외한 연결 질문 64개다. N은 회고, K는 전체 재검토다. 같은 두 문장도 출처 번호를 보존한다.
+- `python tools/catalog.py`는 원문과 페이지를 대조한다. `python tools/catalog.py --write`는 주제별 파일을 다시 쓴다. `python tools/chat.py --write`로 채팅판을 다시 생성한다.
+- 오프라인 확인은 `python -m unittest discover -s tests -v`로 실행한다. 설치 복사, 기존 폴더 보호, 데이터 참조, 평가 입력과 블라인드 출력, 채점 집계, 피드백을 검사한다.
+
+## 비교 실험
+
+```sh
+python tools/evaluate.py
+python tools/evaluate.py --engine codex --variants AD --cases 2,4 --execute
+python tools/evaluate.py --engine claude --variants AD --cases 2,4 --execute
+python tools/evaluate.py --engine codex --variants AD --holdout --execute
+```
+
+첫 줄은 네 조건의 60개 입력 조합을 확인한다. 실제 호출에는 해당 CLI 로그인, 네트워크와 사용량이 필요하다. `--execute`를 붙였을 때만 실행한다. 한 요청마다 별도 임시 폴더에서 실행하며 로컬의 CLI 계정 설정과 기본 지침은 남을 수 있다. 환경을 비교하려면 같은 엔진에서 모델을 `--model`로 고정하고 전역 스킬과 설정을 확인한다. 공개 사례만 사용한다.
+
+A는 기본, B는 짧은 프롬프트, C는 이전 전체 지침, D는 대화용 전체판이다. 이 도구는 지침을 직접 넣는다. 자동 호출 여부는 [발동 예제](../evals/routing.txt)의 왼쪽 정답을 가린 새 대화에서 별도로 확인한다.
+
+- `runs/<실행별 폴더>/blind.jsonl`은 조건을 숨긴 답변이다. [평가 기준](../evals/rubric.txt)으로 각 답변을 읽고 같은 폴더의 `grades.jsonl`에 한 줄씩 `{"id":0,"pass":true}` 형식으로 기록한다. id는 응답별 번호다.
+- `python tools/summary.py "runs/실행별폴더"`로 조건별 결과를 확인한다. 채점 전에는 passed가 null이다. key.jsonl의 screen은 키워드와 형식 점검용이다. 맞는 답을 놓치거나 틀린 답을 통과시킬 수 있으므로 최종 채점과 분리한다. 사례 수가 다르면 중단된 실행인지 확인한다. 토큰 필드는 엔진이 보고한 값만 사용한다.
+- 실패한 호출은 점수로 처리하지 않는다. CLI 연결, 로그인, 권한을 확인하고 재실행한다. 실제 모델 명칭과 버전도 별도로 기록한다.
+
+## 피드백
+
+```sh
+python tools/feedback.py add demo M7 adopt "원인 범위를 좁힘" "같은 변경이 반복될 때"
+python tools/feedback.py stats
+```
+
+실제 피드백만 기록한다. 예시를 시험할 때는 도구 이름 뒤에 `--file "runs/demo.jsonl"`을 넣어 실제 기록과 분리한다. 채택은 adopt, 보류는 defer, 기각은 reject다. 기본 저장 위치는 로컬 feedback/observations.jsonl이다. 질문 ID와 상위 ID를 함께 집계하므로 두 집계를 합산하지 않는다. 개인 이름, 원문 대화, 비밀은 기록하지 않는다. 기록은 사용자 명령으로만 추가되며 자동으로 지침을 바꾸지 않는다.

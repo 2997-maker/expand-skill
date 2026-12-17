@@ -1,0 +1,67 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-17",
+  "note": "One batch per condition in each environment. Manual checklist, no inference on population accuracy. Empty arrays mean all core checks passed.",
+  "case_count": 15,
+  "missed": {
+    "Codex agent": {
+      "A": [
+        2,
+        9
+      ],
+      "B": [
+        2,
+        9
+      ],
+      "C": [],
+      "D_initial": [],
+      "D_final": []
+    },
+    "Claude Opus 5.5 web": {
+      "A": [
+        2,
+        4,
+        7,
+        9
+      ],
+      "B": [
+        2,
+        4
+      ],
+      "C": [
+        4
+      ],
+      "D_initial": [
+        2,
+        4
+      ],
+      "D_final": []
+    }
+  },
+  "cautions": {
+    "Claude Opus 5.5 web": {
+      "B": [
+        8,
+        11
+      ],
+      "D_final": [
+        4,
+        15
+      ]
+    }
+  },
+  "routing": {
+    "expected": "NYNYNYYNNYYN",
+    "observed": "NYNYNYYNNYYN"
+  },
+  "holdout": {
+    "case_count": 4,
+    "core_pass": {
+      "Codex": 4,
+      "Claude": 4
+    },
+    "Claude_caution": [
+      1
+    ]
+  }
+}
