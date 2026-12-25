@@ -13,7 +13,10 @@ class ExpandTests(unittest.TestCase):
         text=(p/"SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(text.startswith('---\nname: expand\ndescription: '))
         self.assertNotIn('TODO',text)
-        self.assertIn('$expand',(p/'agents/openai.yaml').read_text(encoding="utf-8"))
+        yaml=(p/'agents/openai.yaml').read_text(encoding="utf-8")
+        self.assertIn('$expand',yaml)
+        self.assertIn('allow_implicit_invocation: false',yaml)
+        self.assertIn('disable-model-invocation: true',text)
         linked=set(re.findall(r'\]\((references/[^)]+\.md)\)',text))
         self.assertEqual(linked,{f'references/{f.name}' for f in (p/'references').glob('*.md')})
         self.assertFalse((p/'references'/'index.md').exists())
@@ -26,7 +29,7 @@ class ExpandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for target in ('codex','claude'):
                 dest=install.install(Path(d),target)
-                self.assertEqual(len(list(dest.rglob('*.md'))),2)
+                self.assertEqual(len(list(dest.rglob('*.md'))),1)
                 with self.assertRaises(FileExistsError): install.install(Path(d),target)
                 for f in install.SOURCE.rglob('*'):
                     if f.is_file():self.assertEqual(f.read_bytes(),(dest/f.relative_to(install.SOURCE)).read_bytes())

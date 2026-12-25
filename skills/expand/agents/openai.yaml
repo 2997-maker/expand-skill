@@ -1,4 +1,6 @@
 interface:
-  display_name: "Expand · 맡긴 만큼 해낸다"
-  short_description: "요청보다 큰 단위로 끝까지 해내고 검증한 뒤, 무엇이 더 큰 성과를 막는지 보고합니다"
-  default_prompt: "$expand 이 일을 통째로 맡긴다고 생각하고 끝까지 해 줘. 무엇이 있으면 더 할 수 있는지도 알려줘."
+  display_name: "Expand"
+  short_description: "작게 잡은 목표를 키워 통째로 맡고 검증까지 끝냅니다"
+  default_prompt: "$expand 이 일을 통째로 맡아 줘."
+policy:
+  allow_implicit_invocation: false
